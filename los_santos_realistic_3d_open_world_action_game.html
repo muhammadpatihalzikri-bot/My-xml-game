@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Los Santos Realistic 3D - Open World Action Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090d16;
+            font-family: 'Inter', sans-serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Console Overlay Button Styling */
+        .console-btn {
+            background: rgba(15, 23, 42, 0.48);
+            border: 2px solid rgba(255, 255, 255, 0.65);
+            color: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(4px);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .console-btn:active, .console-btn.active {
+            transform: scale(0.91);
+            background: rgba(255, 255, 255, 0.28);
+            border-color: #ffffff;
+        }
+        .shoulder-btn {
+            border-radius: 14px 14px 8px 8px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+        }
+        .face-btn {
+            border-radius: 9999px;
+            font-weight: 700;
+        }
+        /* Custom Scrollbar for Radio / Map Modal */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden text-white">
+
+    <!-- 3D Viewport Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Floating NPC Speech & Emotion Labels Layer -->
+    <div id="npc-labels-layer" class="pointer-events-none fixed inset-0 overflow-hidden z-10"></div>
+
+    <!-- Top HUD Bar (Safe Screen Margins, Zero Edge Clipping) -->
+    <div class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-start justify-between px-3 pt-2.5 sm:px-5 sm:pt-3 gap-2">
+        <!-- Top-Left: Quick Action Pills -->
+        <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-[58%]">
+            <button id="btn-radio" class="console-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold gap-1.5 border-white/40 bg-slate-900/70">
+                <span>📻</span>
+                <span id="hud-radio-name" class="truncate max-w-[110px] sm:max-w-[165px]">Los Santos Rock</span>
+            </button>
+            <button id="btn-greet" class="console-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold gap-1 border-emerald-400/50 bg-emerald-950/60 text-emerald-200">
+                <span>😊</span>
+                <span>Sapa [V]</span>
+            </button>
+            <button id="btn-time" class="console-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold gap-1 border-amber-400/40 bg-slate-900/70">
+                <span id="hud-time-icon">☀️</span>
+                <span id="hud-clock">12:00</span>
+            </button>
+            <button id="btn-map" class="console-btn px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold gap-1 border-sky-400/40 bg-slate-900/70">
+                <span>🗺️</span>
+                <span>Peta [M]</span>
+            </button>
+        </div>
+
+        <!-- Top-Right: GTA V Cash, Weapon, Health/Armor & Wanted Stars (1-5) -->
+        <div class="flex flex-col items-end gap-1 text-right shrink-0">
+            <!-- Wanted Level Stars -->
+            <div id="hud-wanted" class="flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-950/70 border border-white/15 text-sm sm:text-base tracking-widest shadow">
+                <span class="star text-slate-600">★</span>
+                <span class="star text-slate-600">★</span>
+                <span class="star text-slate-600">★</span>
+                <span class="star text-slate-600">★</span>
+                <span class="star text-slate-600">★</span>
+            </div>
+            <!-- Money & Weapon -->
+            <div class="flex items-center gap-2 bg-slate-950/70 border border-white/15 px-2.5 py-1 rounded-xl backdrop-blur-sm">
+                <span id="hud-cash" class="text-emerald-400 font-black text-xs sm:text-sm tracking-tight">$245,800</span>
+                <span class="text-white/30">|</span>
+                <span id="hud-weapon" class="text-amber-300 font-bold text-[11px] sm:text-xs">🔫 Pistol 9mm</span>
+            </div>
+            <!-- Health & Armor Bars -->
+            <div class="flex items-center gap-1.5 bg-slate-950/70 border border-white/15 px-2 py-1 rounded-xl">
+                <div class="w-16 sm:w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="hud-hp-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 100%;"></div>
+                </div>
+                <div class="w-12 sm:w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="hud-armor-bar" class="h-full bg-sky-400 transition-all duration-150" style="width: 80%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center Toast Notification (Non-blocking, auto-fades) -->
+    <div id="toast-banner" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200">
+        <div id="toast-text" class="px-4 py-1.5 rounded-full bg-slate-950/85 border border-white/25 text-xs sm:text-sm font-semibold text-white shadow-lg backdrop-blur-md whitespace-nowrap">
+            Selamat datang di Los Santos
+        </div>
+    </div>
+
+    <!-- Crosshair -->
+    <div id="crosshair" class="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-4 h-4 flex items-center justify-center opacity-70">
+        <div class="w-1 h-1 rounded-full bg-white shadow"></div>
+    </div>
+
+    <!-- CONSOLE OVERLAY CONTROLS (Screen-Safe Layout, Zero Edge Clipping) -->
+    <!-- LEFT SIDE: L1/L2, D-Pad, Minimap Radar & Left Movement Analog Stick -->
+    <div class="pointer-events-none fixed inset-y-0 left-0 z-20 flex flex-col justify-between p-3 sm:p-4 w-44 sm:w-56">
+        <!-- Left Top: Shoulder Buttons L2 & L1 -->
+        <div class="pointer-events-auto flex items-center gap-2 mt-10 sm:mt-11">
+            <button id="btn-l2" class="console-btn shoulder-btn w-12 h-9 sm:w-14 sm:h-10 text-xs sm:text-sm" title="Rem / Mundur [S]">L2</button>
+            <button id="btn-l1" class="console-btn shoulder-btn w-12 h-9 sm:w-14 sm:h-10 text-xs sm:text-sm" title="Klakson / Bidik [H]">L1</button>
+        </div>
+
+        <!-- Left Middle: D-Pad -->
+        <div class="pointer-events-auto relative w-24 h-24 sm:w-28 sm:h-28 my-auto">
+            <button id="dpad-up" class="console-btn absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-t-xl text-xs" title="Kamera / Telepon">▲</button>
+            <button id="dpad-down" class="console-btn absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-b-xl text-xs" title="Ganti Karakter / View">▼</button>
+            <button id="dpad-left" class="console-btn absolute left-0 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-l-xl text-xs" title="Ganti Radio [R]">◀</button>
+            <button id="dpad-right" class="console-btn absolute right-0 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-r-xl text-xs" title="Sapa NPC [V]">▶</button>
+        </div>
+
+        <!-- Left Bottom: Minimap Radar + Left Analog Stick -->
+        <div class="pointer-events-auto flex items-end gap-2.5 mb-1">
+            <!-- Minimap Radar -->
+            <div id="minimap-box" class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-white/60 bg-slate-950/90 shadow-lg shrink-0 cursor-pointer" title="Klik untuk Peta Besar [M]">
+                <canvas id="minimap-canvas" width="96" height="96" class="w-full h-full block"></canvas>
+                <div id="hud-district" class="absolute bottom-0 inset-x-0 bg-black/70 text-[8px] sm:text-[9px] font-bold text-center py-0.5 truncate px-1 text-sky-300">
+                    DOWNTOWN LS
+                </div>
+            </div>
+
+            <!-- Left Movement Analog Stick -->
+            <div id="left-stick-zone" class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/55 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center shrink-0">
+                <div id="left-stick-knob" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-slate-200/80 to-slate-500/80 border-2 border-white shadow-lg pointer-events-none transition-transform duration-75"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT SIDE: R1/R2, Dedicated Sprint & Weapon Buttons, Face Buttons (△ ○ ✕ □) & Right Camera Analog Stick -->
+    <div class="pointer-events-none fixed inset-y-0 right-0 z-20 flex flex-col justify-between items-end p-3 sm:p-4 w-48 sm:w-60">
+        <!-- Right Top: Shoulder Buttons R1 & R2 -->
+        <div class="pointer-events-auto flex items-center gap-2 mt-14 sm:mt-16">
+            <button id="btn-r1" class="console-btn shoulder-btn w-12 h-9 sm:w-14 sm:h-10 text-xs sm:text-sm" title="Rem Tangan / Cover [Space]">R1</button>
+            <button id="btn-r2" class="console-btn shoulder-btn w-12 h-9 sm:w-14 sm:h-10 text-xs sm:text-sm" title="Gas / Tembak [F]">R2</button>
+        </div>
+
+        <!-- Dedicated Touch Buttons: Ganti Senjata & Lari Cepat (Sprint) -->
+        <div class="pointer-events-auto flex items-center gap-1.5 my-1">
+            <button id="btn-switch-weapon" class="console-btn px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border-amber-400/70 bg-amber-950/60 text-amber-200 gap-1" title="Ganti Senjata [Q]">
+                <span>🔫</span>
+                <span>Senjata</span>
+            </button>
+            <button id="btn-sprint" class="console-btn px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold border-sky-400/70 bg-sky-950/60 text-sky-200 gap-1" title="Lari Cepat [Shift]">
+                <span>⚡</span>
+                <span>Lari</span>
+            </button>
+        </div>
+
+        <!-- Right Middle: PlayStation-style Action Buttons (△ ○ ✕ □) -->
+        <div class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 my-auto">
+            <!-- △ Triangle: Enter / Exit Vehicle -->
+            <button id="btn-triangle" class="console-btn face-btn absolute top-0 left-1/2 -translate-x-1/2 w-9 h-9 sm:w-10 sm:h-10 text-sm sm:text-base text-emerald-300" title="Masuk / Keluar Mobil [E]">△</button>
+            <!-- □ Square: Jump / Handbrake -->
+            <button id="btn-square" class="console-btn face-btn absolute left-0 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 text-sm sm:text-base text-pink-300" title="Lompat / Rem Tangan [Space]">□</button>
+            <!-- ○ Circle: Attack / Shoot -->
+            <button id="btn-circle" class="console-btn face-btn absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 text-sm sm:text-base text-rose-300" title="Tembak / Serang [F]">○</button>
+            <!-- ✕ Cross: Sprint / Accelerate -->
+            <button id="btn-cross" class="console-btn face-btn absolute bottom-0 left-1/2 -translate-x-1/2 w-9 h-9 sm:w-10 sm:h-10 text-sm sm:text-base text-sky-300" title="Lari Cepat / Gas [Shift]">✕</button>
+        </div>
+
+        <!-- Right Bottom: Right Camera Analog Stick -->
+        <div class="pointer-events-auto flex items-end justify-end mb-1">
+            <div id="right-stick-zone" class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/55 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center">
+                <div id="right-stick-knob" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-slate-200/80 to-slate-500/80 border-2 border-white shadow-lg pointer-events-none transition-transform duration-75"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GTA V RADIO WHEEL MODAL ([R]) -->
+    <div id="radio-modal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl bg-slate-900/95 border border-white/20 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col max-h-[88vh]">
+            <div class="flex items-center justify-between pb-3 border-b border-white/15">
+                <div>
+                    <h2 class="text-base sm:text-lg font-black tracking-wide text-white flex items-center gap-2">
+                        <span>📻</span>
+                        <span>GTA V & GTA ONLINE RADIO WHEEL (27 STASIUN)</span>
+                    </h2>
+                    <p id="radio-now-playing" class="text-xs text-sky-400 font-semibold mt-0.5">Sedang Memutar: Los Santos Rock Radio (RADIO_01_CLASS_ROCK)</p>
+                </div>
+                <button id="btn-close-radio" class="console-btn w-9 h-9 rounded-full text-sm font-bold">✕</button>
+            </div>
+
+            <!-- Self Radio Local File Upload & Audio Toggle -->
+            <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 px-3 my-2.5 rounded-2xl bg-slate-800/80 border border-white/10">
+                <div class="flex items-center gap-2">
+                    <label class="console-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600/40 border-emerald-400/60 cursor-pointer">
+                        <span>📁 Self Radio (MP3/WAV)</span>
+                        <input id="self-radio-input" type="file" accept="audio/*" class="hidden">
+                    </label>
+                    <button id="btn-radio-mute" class="console-btn px-3 py-1.5 rounded-xl text-xs font-bold">🔊 Suara: ON</button>
+                </div>
+                <span id="self-radio-status" class="text-[11px] text-slate-300">Pilih stasiun di bawah ini</span>
+            </div>
+
+            <!-- 27 Radio Stations Grid -->
+            <div id="radio-stations-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+    </div>
+
+    <!-- SAN ANDREAS ATLAS MAP MODAL ([M]) -->
+    <div id="map-modal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl bg-slate-900/95 border border-white/20 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col max-h-[88vh]">
+            <div class="flex items-center justify-between pb-3 border-b border-white/15">
+                <div>
+                    <h2 class="text-base sm:text-lg font-black text-white">🗺️ PETA SAN ANDREAS & TELEPORT CEPAT</h2>
+                    <p class="text-xs text-slate-300">Klik lokasi ikonik di bawah untuk langsung menuju ke sana</p>
+                </div>
+                <button id="btn-close-map" class="console-btn w-9 h-9 rounded-full text-sm font-bold">✕</button>
+            </div>
+            <div id="teleport-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+    </div>
+
+    <script>
+    window.addEventListener('load', () => {
+        // ==========================================
+        // 1. CORE GAME STATE & WEAPONS
+        // ==========================================
+        const WEAPONS = [
+            { name: 'Tinju (Unarmed)', icon: '👊', damage: 25, range: 3.2, cooldown: 0.35, auto: false },
+            { name: 'Pistol 9mm', icon: '🔫', damage: 45, range: 55, cooldown: 0.25, auto: false },
+            { name: 'Carbine Rifle', icon: '🎯', damage: 65, range: 85, cooldown: 0.14, auto: true },
+            { name: 'Pump Shotgun', icon: '💥', damage: 110, range: 28, cooldown: 0.65, auto: false }
+        ];
+
+        const LANDMARKS = [
+            { name: 'Downtown Los Santos (Maze Bank)', x: 0, z: 0, color: '#38bdf8' },
+            { name: 'Vinewood Boulevard & Studio', x: -120, z: -180, color: '#f472b6' },
+            { name: 'Vespucci Beach & Pier', x: -240, z: 140, color: '#fbbf24' },
+            { name: 'Mission Row LSPD Station', x: 95, z: 55, color: '#60a5fa' },
+            { name: 'LSIA International Airport', x: -160, z: 310, color: '#a78bfa' },
+            { name: 'Grove Street Cul-de-Sac', x: 130, z: 210, color: '#34d399' },
+            { name: 'The Diamond Casino & Park', x: 210, z: -130, color: '#fb7185' },
+            { name: 'Sandy Shores Desert Outpost', x: 80, z: -340, color: '#f59e0b' }
+        ];
+
+        const state = {
+            x: 0,
+            y: 0,
+            z: 18,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            yaw: Math.PI,
+            camYaw: 0,
+            camPitch: 0.24,
+            camDist: 6.2,
+            hp: 100,
+            armor: 80,
+            cash: 245800,
+            wanted: 0,
+            wantedDecayTimer: 0,
+            weaponIdx: 1,
+            fireCooldown: 0,
+            inVehicle: null,
+            isSprinting: false,
+            onGround: true,
+            timeOfDay: 12.5, // 0..24
+            walkCycle: 0,
+            radioIdx: 0,
+            radioMuted: false,
+            radioPlaying: true
+        };
+
+        // Input state
+        const input = {
+            keys: {},
+            leftStick: { x: 0, y: 0 },
+            rightStick: { x: 0, y: 0 },
+            sprintHeld: false,
+            brakeHeld: false
+        };
+
+        // ==========================================
+        // 2. GTA V & GTA ONLINE 27 RADIO STATIONS + PROCEDURAL WEB AUDIO SFX
+        // ==========================================
+        const RADIO_STATIONS = [
+            { id: 'RADIO_OFF', name: 'Radio Off', genre: 'Matikan Radio', bpm: 0, root: 0 },
+            { id: 'RADIO_01_CLASS_ROCK', name: 'Los Santos Rock Radio', genre: 'Classic Rock', bpm: 118, root: 110 },
+            { id: 'RADIO_02_POP', name: 'Non-Stop-Pop FM', genre: 'Pop & Dance', bpm: 124, root: 130.81 },
+            { id: 'RADIO_03_HIPHOP_NEW', name: 'Radio Los Santos', genre: 'West Coast Hip-Hop', bpm: 94, root: 73.42 },
+            { id: 'RADIO_04_PUNK', name: 'Channel X', genre: 'Punk Hardcore', bpm: 156, root: 146.83 },
+            { id: 'RADIO_05_TALK_01', name: 'West Coast Talk Radio', genre: 'Talk Show', bpm: 80, root: 164.81 },
+            { id: 'RADIO_06_COUNTRY', name: 'Rebel Radio', genre: 'Outlaw Country', bpm: 112, root: 98.00 },
+            { id: 'RADIO_07_DANCE_01', name: 'Soulwax FM', genre: 'Electro Techno', bpm: 132, root: 82.41 },
+            { id: 'RADIO_08_MEXICAN', name: 'East Los FM', genre: 'Latin Electronic', bpm: 126, root: 110 },
+            { id: 'RADIO_09_HIPHOP_OLD', name: 'West Coast Classics', genre: '90s G-Funk', bpm: 92, root: 65.41 },
+            { id: 'RADIO_11_TALK_02', name: 'Blaine County Radio', genre: 'Community Talk', bpm: 84, root: 146.83 },
+            { id: 'RADIO_12_REGGAE', name: 'Blue Ark', genre: 'Reggae & Dub', bpm: 86, root: 73.42 },
+            { id: 'RADIO_13_JAZZ', name: 'Worldwide FM', genre: 'Jazz & Chill', bpm: 102, root: 130.81 },
+            { id: 'RADIO_14_DANCE_02', name: 'FlyLo FM', genre: 'Experimental Beats', bpm: 138, root: 87.31 },
+            { id: 'RADIO_15_MOTOWN', name: 'The Lowdown 91.1', genre: 'Classic Soul', bpm: 104, root: 98.00 },
+            { id: 'RADIO_16_SILVERLAKE', name: 'Radio Mirror Park', genre: 'Indie Synthpop', bpm: 120, root: 123.47 },
+            { id: 'RADIO_17_FUNK', name: 'Space 103.2', genre: '70s/80s Funk', bpm: 114, root: 82.41 },
+            { id: 'RADIO_18_90S_ROCK', name: 'Vinewood Boulevard Radio', genre: 'Garage Rock', bpm: 134, root: 110 },
+            { id: 'RADIO_DLC_LAB', name: 'The Lab', genre: 'Alchemist & Oh No', bpm: 96, root: 77.78 },
+            { id: 'RADIO_DLC_BLONDED', name: 'blonded Los Santos 97.8 FM', genre: 'R&B / Soul / Rap', bpm: 98, root: 116.54 },
+            { id: 'RADIO_DLC_LSUR', name: 'Los Santos Underground', genre: 'Club Techno', bpm: 128, root: 65.41 },
+            { id: 'RADIO_DLC_IFRUIT', name: 'iFruit Radio', genre: 'Modern Hip-Hop / Afrobeat', bpm: 106, root: 73.42 },
+            { id: 'RADIO_DLC_KULT', name: 'Kult FM 99.1', genre: 'Post-Punk & New Wave', bpm: 125, root: 110 },
+            { id: 'RADIO_DLC_SLIPPING', name: 'Still Slipping Los Santos', genre: 'UK Drill & Bass', bpm: 140, root: 69.30 },
+            { id: 'RADIO_DLC_LOCKER', name: 'Music Locker Radio', genre: 'House & Disco', bpm: 123, root: 92.50 },
+            { id: 'RADIO_DLC_MOTOMAMI', name: 'MOTOMAMI Los Santos', genre: 'Rosalía & Latin Avant-Garde', bpm: 116, root: 103.83 },
+            { id: 'SELF_RADIO', name: 'Self Radio (User Music)', genre: 'File MP3/WAV Lokal Anda', bpm: 120, root: 110 }
+        ];
+
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.radioStep = 0;
+                this.radioTimer = 0;
+                this.selfAudioEl = new Audio();
+                this.selfAudioEl.loop = true;
+                this.hasCustomFile = false;
+                this.sirenPhase = 0;
+                this.sirenTimer = 0;
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.35;
+                    this.masterGain.connect(this.ctx.destination);
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            playTone(freq, duration, type = 'sine', vol = 0.15, slideTo = null) {
+                try {
+                    this.ensureContext();
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (slideTo) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+
+            playNoise(duration, vol = 0.2, filterFreq = 1200) {
+                try {
+                    this.ensureContext();
+                    const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = filterFreq;
+
+                    const gain = this.ctx.createGain();
+                    const now = this.ctx.currentTime;
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.masterGain);
+                    noise.start(now);
+                } catch (e) {}
+            }
+
+            gunshot(weaponIdx) {
+                if (weaponIdx === 0) {
+                    this.playTone(140, 0.12, 'triangle', 0.25, 55);
+                } else if (weaponIdx === 3) {
+                    this.playNoise(0.28, 0.45, 750);
+                    this.playTone(110, 0.22, 'sawtooth', 0.3, 35);
+                } else {
+                    this.playNoise(0.16, 0.35, 1400);
+                    this.playTone(190, 0.12, 'square', 0.22, 48);
+                }
+            }
+
+            horn() {
+                this.playTone(349.23, 0.28, 'sawtooth', 0.16);
+                this.playTone(440.00, 0.28, 'sawtooth', 0.14);
+            }
+
+            carDoor() {
+                this.playTone(160, 0.08, 'triangle', 0.2, 70);
+                setTimeout(() => this.playTone(220, 0.09, 'square', 0.15, 90), 90);
+            }
+
+            // Phonetic A-Z Indonesian Speech Synthesizer for NPCs
+            npcVoice(npc, dist, text) {
+                if (dist > 28) return;
+                const atten = Math.max(0.03, (1 - dist / 28) * 0.14);
+                const basePitch = npc.isFemale ? 215 : 128;
+                const moodMult = npc.mood === 'angry' ? 1.18 : (npc.mood === 'scared' ? 1.32 : (npc.mood === 'sad' ? 0.88 : 1.0));
+                const vowels = { A: 730, I: 310, U: 330, E: 520, O: 460 };
+                const clean = (text || 'HALO').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+
+                for (let i = 0; i < clean.length; i++) {
+                    const ch = clean[i];
+                    setTimeout(() => {
+                        if (vowels[ch]) {
+                            this.playTone(basePitch * moodMult + (vowels[ch] * 0.14), 0.085, 'triangle', atten);
+                        } else {
+                            this.playNoise(0.045, atten * 0.7, 1600 + (ch.charCodeAt(0) * 18));
+                        }
+                    }, i * 75);
+                }
+            }
+
+            update(dt) {
+                const station = RADIO_STATIONS[state.radioIdx];
+                // Handle Self Radio MP3 if selected
+                if (station.id === 'SELF_RADIO' && this.hasCustomFile && !state.radioMuted) {
+                    if (this.selfAudioEl.paused) this.selfAudioEl.play().catch(() => {});
+                } else if (!this.selfAudioEl.paused) {
+                    this.selfAudioEl.pause();
+                }
+
+                // Procedural Multi-Layer Radio Music
+                if (!state.radioMuted && station.bpm > 0 && !(station.id === 'SELF_RADIO' && this.hasCustomFile)) {
+                    const stepDur = (60 / station.bpm) / 2;
+                    this.radioTimer -= dt;
+                    if (this.radioTimer <= 0) {
+                        this.radioTimer = stepDur;
+                        const s = this.radioStep % 8;
+                        const scale = [1, 1.125, 1.25, 1.5, 1.667, 2];
+                        const note = station.root * scale[(this.radioStep + (station.root % 3)) % scale.length];
+
+                        if (s === 0 || s === 4) {
+                            this.playTone(station.root * 0.5, 0.14, 'sine', 0.09, 32);
+                        }
+                        if (s % 2 === 1) {
+                            this.playNoise(0.04, 0.035, 5200);
+                        }
+                        if (s === 0 || s === 3 || s === 6) {
+                            this.playTone(note, 0.18, 'triangle', 0.045);
+                        }
+                        this.radioStep++;
+                    }
+                }
+
+                // LSPD Police Siren when Wanted >= 1
+                if (state.wanted > 0) {
+                    this.sirenTimer -= dt;
+                    if (this.sirenTimer <= 0) {
+                        this.sirenTimer = 0.42;
+                        this.sirenPhase = 1 - this.sirenPhase;
+                        const freq = this.sirenPhase === 0 ? 680 : 920;
+                        this.playTone(freq, 0.38, 'sawtooth', 0.06);
+                    }
+                }
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        // ==========================================
+        // 3. THREE.JS SCENE, LIGHTING & DOWNTOWN CITY ENVIRONMENT
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog = new THREE.FogExp2(0x93c5fd, 0.0024);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 850);
+
+        const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x334155, 0.85);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+        sunLight.position.set(120, 210, 90);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 520;
+        const dShadow = 140;
+        sunLight.shadow.camera.left = -dShadow;
+        sunLight.shadow.camera.right = dShadow;
+        sunLight.shadow.camera.top = dShadow;
+        sunLight.shadow.camera.bottom = -dShadow;
+        scene.add(sunLight);
+
+        // Ground Terrain (Grass + Ocean Border)
+        const groundGeo = new THREE.PlaneGeometry(1400, 1400);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.92 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Vespucci Beach Sand & Pacific Ocean
+        const beachMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(340, 1400),
+            new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9 })
+        );
+        beachMesh.rotation.x = -Math.PI / 2;
+        beachMesh.position.set(-410, 0.02, 0);
+        scene.add(beachMesh);
+
+        const oceanMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(600, 1400),
+            new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.3 })
+        );
+        oceanMesh.rotation.x = -Math.PI / 2;
+        oceanMesh.position.set(-820, 0.04, 0);
+        scene.add(oceanMesh);
+
+        // ==========================================
+        // 4. ROAD NETWORK, SIDEWALKS (TROTOAR), STREETLIGHTS, TREES & SKYSCRAPERS
+        // ==========================================
+        const ROAD_COORDS = [-240, -160, -80, 0, 80, 160, 240];
+        const ROAD_WIDTH = 16;
+        const buildings = []; // AABB colliders for buildings
+        const streetLampLights = [];
+
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+
+        // Build Grid Roads + Center Yellow Markings
+        ROAD_COORDS.forEach(coord => {
+            // North-South Avenue
+            const nsRoad = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, 760), roadMat);
+            nsRoad.rotation.x = -Math.PI / 2;
+            nsRoad.position.set(coord, 0.05, 0);
+            nsRoad.receiveShadow = true;
+            scene.add(nsRoad);
+
+            const nsLine = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 760), lineMat);
+            nsLine.rotation.x = -Math.PI / 2;
+            nsLine.position.set(coord, 0.07, 0);
+            scene.add(nsLine);
+
+            // East-West Boulevard
+            const ewRoad = new THREE.Mesh(new THREE.PlaneGeometry(760, ROAD_WIDTH), roadMat);
+            ewRoad.rotation.x = -Math.PI / 2;
+            ewRoad.position.set(0, 0.05, coord);
+            ewRoad.receiveShadow = true;
+            scene.add(ewRoad);
+
+            const ewLine = new THREE.Mesh(new THREE.PlaneGeometry(760, 0.35), lineMat);
+            ewLine.rotation.x = -Math.PI / 2;
+            ewLine.position.set(0, 0.07, coord);
+            scene.add(ewLine);
+        });
+
+        // Reusable Materials for Downtown Skyscrapers, Trees & Streetlights
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+
+        function spawnStreetLight(x, z, rotY) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            group.rotation.y = rotY;
+
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 6.2, 6), poleMat);
+            pole.position.y = 3.1;
+            group.add(pole);
+
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.8), poleMat);
+            arm.position.set(0, 6.1, 0.8);
+            group.add(arm);
+
+            const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 0.55), bulbMat);
+            lamp.position.set(0, 6.02, 1.55);
+            group.add(lamp);
+
+            scene.add(group);
+        }
+
+        function spawnStreetTree(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 3.4, 7), trunkMat);
+            trunk.position.y = 1.7;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 1), leafMat);
+            crown1.position.y = 4.2;
+            crown1.castShadow = true;
+            group.add(crown1);
+
+            const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 1), leafMat);
+            crown2.position.set(0.6, 5.1, 0.4);
+            group.add(crown2);
+
+            scene.add(group);
+        }
+
+        // Populate City Blocks with Raised Sidewalks (Trotoar), Streetlights, Trees & Multi-Tiered Downtown Skyscrapers
+        const buildingPalettes = [0x1e293b, 0x334155, 0x475569, 0x0f172a, 0x3b4252, 0x27303f];
+        const glassColors = [0x38bdf8, 0x7dd3fc, 0xfef08a, 0xbae6fd];
+
+        for (let ix = 0; ix < ROAD_COORDS.length - 1; ix++) {
+            for (let iz = 0; iz < ROAD_COORDS.length - 1; iz++) {
+                const xMin = ROAD_COORDS[ix] + ROAD_WIDTH / 2;
+                const xMax = ROAD_COORDS[ix + 1] - ROAD_WIDTH / 2;
+                const zMin = ROAD_COORDS[iz] + ROAD_WIDTH / 2;
+                const zMax = ROAD_COORDS[iz + 1] - ROAD_WIDTH / 2;
+
+                const blockW = xMax - xMin;
+                const blockD = zMax - zMin;
+                const cx = (xMin + xMax) / 2;
+                const cz = (zMin + zMax) / 2;
+
+                // Raised Concrete Sidewalk (Trotoar) per City Block
+                const sidewalk = new THREE.Mesh(
+                    new THREE.BoxGeometry(blockW, 0.28, blockD),
+                    sidewalkMat
+                );
+                sidewalk.position.set(cx, 0.14, cz);
+                sidewalk.receiveShadow = true;
+                scene.add(sidewalk);
+
+                // Streetlights & Trees along Sidewalk Corners & Edges
+                spawnStreetLight(xMin + 1.4, zMin + 1.4, Math.PI * 0.25);
+                spawnStreetLight(xMax - 1.4, zMax - 1.4, -Math.PI * 0.75);
+                spawnStreetTree(xMin + 2.2, cz - 10);
+                spawnStreetTree(xMax - 2.2, cz + 10);
+
+                // Central Downtown Skyscrapers vs Outer Commercial Buildings
+                const distFromCenter = Math.hypot(cx, cz);
+                const isDowntown = distFromCenter < 190;
+
+                // Place 2-3 detailed multi-tiered buildings inside each block
+                const subOffsets = [
+                    { dx: -14, dz: -14, w: 22, d: 22 },
+                    { dx: 14, dz: -14, w: 20, d: 22 },
+                    { dx: 0, dz: 14, w: 46, d: 20 }
+                ];
+
+                subOffsets.forEach((sub, bIdx) => {
+                    const bx = cx + sub.dx;
+                    const bz = cz + sub.dz;
+                    const seed = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233));
+                    const height = isDowntown
+                        ? 34 + Math.floor(seed * 78)
+                        : 12 + Math.floor(seed * 24);
+
+                    const baseColor = buildingPalettes[(ix + iz + bIdx) % buildingPalettes.length];
+                    const winColor = glassColors[(ix + bIdx) % glassColors.length];
+
+                    const bMat = new THREE.MeshStandardMaterial({
+                        color: baseColor,
+                        roughness: 0.45,
+                        metalness: 0.35
+                    });
+                    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sub.w, height, sub.d), bMat);
+                    mesh.position.set(bx, height / 2 + 0.28, bz);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    scene.add(mesh);
+
+                    // Illuminated Window Bands for Realism
+                    const winMat = new THREE.MeshBasicMaterial({ color: winColor });
+                    const floors = Math.min(8, Math.floor(height / 8));
+                    for (let f = 1; f <= floors; f++) {
+                        const band = new THREE.Mesh(
+                            new THREE.BoxGeometry(sub.w + 0.25, 1.1, sub.d + 0.25),
+                            winMat
+                        );
+                        band.position.set(bx, f * (height / (floors + 1)) + 0.28, bz);
+                        scene.add(band);
+                    }
+
+                    // Architectural Spire / Crown on Tall Downtown Towers
+                    if (isDowntown && height > 75) {
+                        const crown = new THREE.Mesh(
+                            new THREE.BoxGeometry(sub.w * 0.62, 12, sub.d * 0.62),
+                            bMat
+                        );
+                        crown.position.set(bx, height + 6, bz);
+                        scene.add(crown);
+
+                        const spire = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.15, 0.5, 14, 6),
+                            new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+                        );
+                        spire.position.set(bx, height + 19, bz);
+                        scene.add(spire);
+                    }
+
+                    buildings.push({
+                        minX: bx - sub.w / 2 - 0.6,
+                        maxX: bx + sub.w / 2 + 0.6,
+                        minZ: bz - sub.d / 2 - 0.6,
+                        maxZ: bz + sub.d / 2 + 0.6
+                    });
+                });
+            }
+        }
+
+        // ==========================================
+        // 5. STUDIO-REFERENCE PROTAGONIST & CHARACTER RIG
+        // ==========================================
+        function createCharacterRig(opts = {}) {
+            const {
+                blazerColor = 0x374151,   // Tailored Charcoal Wool Blazer
+                shirtColor = 0xf8fafc,    // Crisp White Open-Collar Shirt
+                pantsColor = 0x1e3a5f,    // Classic Blue Denim Jeans
+                shoeColor = 0x271914,     // Dark Brown Leather Loafers
+                skinColor = 0xdba988,     // Realistic Natural Skin Tone
+                hairColor = 0x18181b,     // Slicked-Back Dark Hair
+                isPolice = false
+            } = opts;
+
+            const root = new THREE.Group();
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.65 });
+            const blazerMat = new THREE.MeshStandardMaterial({ color: blazerColor, roughness: 0.78 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.6 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.85 });
+            const shoeMat = new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.4, metalness: 0.15 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.55 });
+            const beltMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.4 });
+            const buckleMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.2 });
+
+            // Torso (Wool Blazer + White Shirt Front + Leather Belt)
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.74, 0.34), blazerMat);
+            torso.position.y = 1.18;
+            torso.castShadow = true;
+            root.add(torso);
+
+            // Open-Collar White Dress Shirt V-Insert
+            const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.36), shirtMat);
+            shirtFront.position.y = 1.20;
+            root.add(shirtFront);
+
+            // Leather Belt & Metallic Buckle
+            const belt = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.08, 0.36), beltMat);
+            belt.position.y = 0.82;
+            root.add(belt);
+
+            const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.38), buckleMat);
+            buckle.position.y = 0.82;
+            root.add(buckle);
+
+            // Neck & Head
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.14, 10), skinMat);
+            neck.position.y = 1.60;
+            root.add(neck);
+
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 1.78;
+            const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.34), skinMat);
+            headMesh.castShadow = true;
+            headGroup.add(headMesh);
+
+            // Slicked-Back Hair / LSPD Cap
+            if (isPolice) {
+                const cap = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.21, 0.19, 0.12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                cap.position.y = 0.18;
+                headGroup.add(cap);
+            } else {
+                const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.36), hairMat);
+                hairTop.position.set(0, 0.16, -0.01);
+                headGroup.add(hairTop);
+
+                const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.24, 0.10), hairMat);
+                hairBack.position.set(0, 0.04, -0.15);
+                headGroup.add(hairBack);
+            }
+
+            // Subtle Eyes
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.03), eyeMat);
+            eyeL.position.set(-0.07, 0.03, 0.17);
+            const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.03), eyeMat);
+            eyeR.position.set(0.07, 0.03, 0.17);
+            headGroup.add(eyeL, eyeR);
+
+            root.add(headGroup);
+
+            // Articulated Arms
+            function makeArm(side) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.40, 1.48, 0);
+                const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.56, 0.18), blazerMat);
+                sleeve.position.y = -0.26;
+                sleeve.castShadow = true;
+                pivot.add(sleeve);
+
+                const hand = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.16, 0.14), skinMat);
+                hand.position.y = -0.58;
+                pivot.add(hand);
+                root.add(pivot);
+                return pivot;
+            }
+            const leftArm = makeArm(-1);
+            const rightArm = makeArm(1);
+
+            // Articulated Legs + Dark Leather Loafers
+            function makeLeg(side) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.17, 0.78, 0);
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.24), pantsMat);
+                leg.position.y = -0.34;
+                leg.castShadow = true;
+                pivot.add(leg);
+
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.12, 0.34), shoeMat);
+                shoe.position.set(0, -0.72, 0.04);
+                pivot.add(shoe);
+                root.add(pivot);
+                return pivot;
+            }
+            const leftLeg = makeLeg(-1);
+            const rightLeg = makeLeg(1);
+
+            return { root, headGroup, leftArm, rightArm, leftLeg, rightLeg };
+        }
+
+        // Spawn Player Character (Studio-Reference Protagonist)
+        const playerRig = createCharacterRig({
+            blazerColor: 0x374151,
+            shirtColor: 0xf8fafc,
+            pantsColor: 0x1e3a5f,
+            shoeColor: 0x271914
+        });
+        scene.add(playerRig.root);
+
+        // ==========================================
+        // 6. CIVILIAN TRAFFIC CARS & LSPD POLICE CRUISERS
+        // ==========================================
+        const vehicles = [];
+        const CAR_COLORS = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xe2e8f0, 0x111827, 0x8b5cf6];
+
+        function createVehicle(opts) {
+            const { x, z, dirAngle, color, isPolice = false, name = 'Sedan Sport' } = opts;
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            group.rotation.y = dirAngle;
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: isPolice ? 0x0f172a : color,
+                metalness: 0.55,
+                roughness: 0.28
+            });
+            const cabinMat = new THREE.MeshStandardMaterial({
+                color: isPolice ? 0xf8fafc : 0x1e293b,
+                metalness: 0.4,
+                roughness: 0.2
+            });
+
+            // Lower Chassis
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.72, 4.5), bodyMat);
+            chassis.position.y = 0.62;
+            chassis.castShadow = true;
+            group.add(chassis);
+
+            // Cabin Roof
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.62, 2.3), cabinMat);
+            cabin.position.set(0, 1.24, -0.15);
+            cabin.castShadow = true;
+            group.add(cabin);
+
+            // Headlights & Taillights
+            const headMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+            const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            [-0.72, 0.72].forEach(wx => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.1), headMat);
+                hl.position.set(wx, 0.68, 2.26);
+                group.add(hl);
+
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.1), tailMat);
+                tl.position.set(wx, 0.68, -2.26);
+                group.add(tl);
+            });
+
+            // 4 Wheels
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+            [[-1.08, 1.38], [1.08, 1.38], [-1.08, -1.38], [1.08, -1.38]].forEach(([wx, wz]) => {
+                const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12), wheelMat);
+                w.rotation.z = Math.PI / 2;
+                w.position.set(wx, 0.38, wz);
+                group.add(w);
+            });
+
+            // Police Roof Lightbar
+            let lightRed = null;
+            let lightBlue = null;
+            if (isPolice) {
+                lightRed = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.55, 0.16, 0.26),
+                    new THREE.MeshBasicMaterial({ color: 0xef4444 })
+                );
+                lightRed.position.set(-0.35, 1.62, -0.1);
+                group.add(lightRed);
+
+                lightBlue = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.55, 0.16, 0.26),
+                    new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
+                );
+                lightBlue.position.set(0.35, 1.62, -0.1);
+                group.add(lightBlue);
+            }
+
+            scene.add(group);
+            return {
+                mesh: group,
+                x, z,
+                yaw: dirAngle,
+                speed: 0,
+                isPolice,
+                name,
+                lightRed,
+                lightBlue,
+                aiTurnCooldown: 2 + Math.random() * 4
+            };
+        }
+
+        // Spawn 10 Civilian Traffic Cars cruising along avenues
+        for (let i = 0; i < 10; i++) {
+            const road = ROAD_COORDS[i % ROAD_COORDS.length];
+            const horizontal = i % 2 === 0;
+            vehicles.push(createVehicle({
+                x: horizontal ? -180 + i * 38 : road + 3.5,
+                z: horizontal ? road + 3.5 : -180 + i * 38,
+                dirAngle: horizontal ? Math.PI / 2 : 0,
+                color: CAR_COLORS[i % CAR_COLORS.length],
+                isPolice: false,
+                name: ['Obey Tailgater', 'Pfister Comet', 'Bravado Buffalo', 'Vapid Dominator', 'Benefactor Schafter'][i % 5]
+            }));
+        }
+
+        // Spawn 4 LSPD Police Cruisers
+        for (let p = 0; p < 4; p++) {
+            const road = ROAD_COORDS[(p * 2 + 1) % ROAD_COORDS.length];
+            vehicles.push(createVehicle({
+                x: road - 3.5,
+                z: -120 + p * 85,
+                dirAngle: 0,
+                color: 0x0f172a,
+                isPolice: true,
+                name: 'LSPD Police Cruiser'
+            }));
+        }
+
+        // ==========================================
+        // 7. AI NPCs WITH 2-WAY CONNECTED INDONESIAN CONVERSATIONS & 6 EMOTIONS
+        // ==========================================
+        const NPC_DIALOGUES = {
+            happy: [
+                "Halo bro! Hari ini cerah banget di Los Santos.",
+                "Selamat pagi! Semoga harimu menyenangkan ya.",
+                "Senang lihat kota ini ramai dan damai.",
+                "Wah, mantap sekali gayamu hari ini!",
+                "Akhir pekan nanti enak jalan-jalan ke Pantai Vespucci."
+            ],
+            calm: [
+                "Permisi, mau lewat sebentar ya.",
+                "Suasana kota hari ini cukup tenang.",
+                "Lagi santai jalan kaki menikmati udara.",
+                "Kopi di dekat Vinewood enak juga lho.",
+                "Hati-hati di jalan ya kawan."
+            ],
+            curious: [
+                "Eh, kamu baru pindah ke lingkungan sini ya?",
+                "Wah, mobil itu keren banget modelnya!",
+                "Ada keramaian apa di ujung jalan sana?",
+                "Kayaknya aku pernah lihat kamu di Downtown.",
+                "Lagi cari alamat atau tempat tertentu?"
+            ],
+            angry: [
+                "Heh! Jalan pakai mata dong!",
+                "Jangan macam-macam di wilayah ini!",
+                "Awas ya kalau bikin onar lagi!",
+                "Bikin emosi aja kamu ini!",
+                "Minggir! Jangan menghalangi jalanku!"
+            ],
+            scared: [
+                "Tolong! Ada bahaya, cepat lari!",
+                "Ya ampun, jangan tembak aku!",
+                "Cepat cari tempat berlindung!",
+                "Polisi! Tolong kami di sini!",
+                "Aku nggak mau terlibat masalah!"
+            ],
+            sad: [
+                "Hari ini terasa berat sekali rasanya...",
+                "Dompetku menipis, biaya hidup makin mahal.",
+                "Kadang kota besar ini terasa sepi.",
+                "Semoga besok keadaan bisa lebih baik.",
+                "Maaf, aku lagi nggak ingin diganggu dulu."
+            ],
+            police: [
+                "LSPD! Tetap tenang dan patuhi hukum!",
+                "Pusat, situasi terpantau di sektor ini.",
+                "Angkat tangan atau kami ambil tindakan!",
+                "Jangan membuat keributan di area publik!"
+            ]
+        };
+
+        // Connected 2-Way Multi-Turn Indonesian Conversations
+        const NPC_CONVERSATION_THREADS = [
+            [
+                "Eh bro, cuaca Los Santos hari ini panas banget ya?",
+                "Iya nih, padahal tadi pagi di Vinewood masih adem.",
+                "Cocoknya habis ini kita ngopi dingin di dekat Vespucci.",
+                "Setuju banget! Ayo jalan ke arah sana sekalian."
+            ],
+            [
+                "Kamu dengar berita saham Maze Bank pagi ini nggak?",
+                "Dengar dong! Katanya naik drastis gara-gara proyek baru.",
+                "Wah, tau gitu kemarin aku ikut beli sedikit ya.",
+                "Haha santai aja, minggu depan masih ada peluang kok."
+            ],
+            [
+                "Tadi di perempatan Downtown macet parah gara-gara balapan liar.",
+                "Pantesan dari tadi suara sirene LSPD mondar-mandir terus!",
+                "Iya, mobil sport hitam ngebut kencang banget lewat sini.",
+                "Hati-hati deh kalau mau nyebrang jalan hari ini."
+            ],
+            [
+                "Eh, jas abu-abu yang dipakai orang itu keren juga ya?",
+                "Iya, rapi banget kayak eksekutif dari kantor pusat.",
+                "Tapi kok dia kelihatan buru-buru banget ya?",
+                "Mungkin lagi ngejar jadwal pertemuan penting."
+            ],
+            [
+                "Kamu sudah coba menu baru di kafe dekat sini belum?",
+                "Belum sempat nih, memangnya enak banget ya?",
+                "Enak parah! Kopi susunya pas dan harganya masih masuk akal.",
+                "Oke deh, nanti sore pulang kerja aku mampir ke sana."
+            ],
+            [
+                "Lagi nungguin siapa berdiri di pinggir trotoar?",
+                "Lagi nunggu temen, katanya bentar lagi sampai naik taksi.",
+                "Oh kirain lagi nunggu jemputan kantor.",
+                "Bukan, mau sekalian cari makan siang bareng."
+            ]
+        ];
+
+        const MOOD_META = {
+            happy:   { emoji: '😊', label: 'Senang',    color: '#34d399' },
+            calm:    { emoji: '😐', label: 'Tenang',    color: '#94a3b8' },
+            curious: { emoji: '🤔', label: 'Penasaran', color: '#38bdf8' },
+            angry:   { emoji: '😠', label: 'Marah',     color: '#f87171' },
+            scared:  { emoji: '😱', label: 'Takut',     color: '#fbbf24' },
+            sad:     { emoji: '😢', label: 'Sedih',     color: '#c084fc' }
+        };
+
+        const npcs = [];
+        const labelsLayer = document.getElementById('npc-labels-layer');
+        let activeConversationId = 0;
+
+        const OUTFIT_COLORS = [0x2563eb, 0xdc2626, 0x059669, 0xd97706, 0x7c3aed, 0x475569, 0x0891b2];
+        const MOOD_KEYS = ['happy', 'calm', 'curious', 'calm', 'happy', 'sad'];
+
+        for (let i = 0; i < 42; i++) {
+            const isPolice = i < 6;
+            const rig = createCharacterRig({
+                blazerColor: isPolice ? 0x1e3a8a : OUTFIT_COLORS[i % OUTFIT_COLORS.length],
+                shirtColor: isPolice ? 0x1d4ed8 : 0xf1f5f9,
+                pantsColor: isPolice ? 0x0f172a : 0x334155,
+                isPolice
+            });
+
+            const road = ROAD_COORDS[i % ROAD_COORDS.length];
+            const spawnX = road + (i % 2 === 0 ? 10.5 : -10.5) + (Math.random() - 0.5) * 4;
+            const spawnZ = -210 + i * 10.5;
+            rig.root.position.set(spawnX, 0.28, spawnZ);
+            scene.add(rig.root);
+
+            const labelEl = document.createElement('div');
+            labelEl.className = 'absolute -translate-x-1/2 -translate-y-full px-2.5 py-1 rounded-xl bg-slate-950/85 border border-white/20 text-[11px] font-semibold text-white shadow-md whitespace-nowrap max-w-[230px] truncate transition-opacity duration-150';
+            labelEl.style.display = 'none';
+            labelsLayer.appendChild(labelEl);
+
+            npcs.push({
+                id: i,
+                rig,
+                labelEl,
+                x: spawnX,
+                z: spawnZ,
+                yaw: Math.random() * Math.PI * 2,
+                role: isPolice ? 'police' : 'civilian',
+                isFemale: i % 2 === 1,
+                mood: isPolice ? 'calm' : MOOD_KEYS[i % MOOD_KEYS.length],
+                hp: 100,
+                alive: true,
+                respawnTimer: 0,
+                walkPhase: Math.random() * 6,
+                speechText: '',
+                speechTimer: 0,
+                voiceTimer: 2 + Math.random() * 5,
+                convPartnerId: -1,
+                convThreadIdx: 0,
+                convStep: 0,
+                convTurnTimer: 0,
+                convCooldown: Math.random() * 4
+            });
+        }
+
+        // ==========================================
+        // 8. UI HELPERS, RADIO WHEEL & MAP TELEPORT
+        // ==========================================
+        let toastTimeout = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            const text = document.getElementById('toast-text');
+            text.textContent = msg;
+            banner.style.opacity = '1';
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                banner.style.opacity = '0';
+            }, 2600);
+        }
+
+        function updateWantedHUD() {
+            const stars = document.querySelectorAll('#hud-wanted .star');
+            stars.forEach((el, idx) => {
+                if (idx < state.wanted) {
+                    el.className = 'star text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]';
+                } else {
+                    el.className = 'star text-slate-600';
+                }
+            });
+        }
+
+        function addWanted(amount = 1) {
+            state.wanted = Math.min(5, state.wanted + amount);
+            state.wantedDecayTimer = 18;
+            updateWantedHUD();
+        }
+
+        function switchWeapon() {
+            state.weaponIdx = (state.weaponIdx + 1) % WEAPONS.length;
+            const w = WEAPONS[state.weaponIdx];
+            document.getElementById('hud-weapon').textContent = `${w.icon} ${w.name}`;
+            sfx.playTone(520, 0.08, 'triangle', 0.15);
+            showToast(`Senjata: ${w.icon} ${w.name}`);
+        }
+
+        function greetNearbyNPCs() {
+            sfx.ensureContext();
+            let greeted = 0;
+            npcs.forEach(npc => {
+                if (!npc.alive) return;
+                const d = Math.hypot(npc.x - state.x, npc.z - state.z);
+                if (d < 14 && npc.role === 'civilian') {
+                    npc.mood = 'happy';
+                    npc.speechText = "Halo! Senang bertemu denganmu di Los Santos!";
+                    npc.speechTimer = 3.2;
+                    sfx.npcVoice(npc, d, npc.speechText);
+                    greeted++;
+                }
+            });
+            if (greeted > 0) {
+                showToast(`😊 Menyapa ${greeted} warga sekitar (Suasana hati: Senang)`);
+            } else {
+                showToast('Dekati warga di trotoar untuk menyapa [V]');
+            }
+        }
+
+        function toggleEnterExitVehicle() {
+            sfx.ensureContext();
+            if (state.inVehicle) {
+                // Exit vehicle safely to the left side
+                const v = state.inVehicle;
+                state.x = v.x - Math.cos(v.yaw) * 2.4;
+                state.z = v.z + Math.sin(v.yaw) * 2.4;
+                state.y = 0;
+                state.inVehicle = null;
+                playerRig.root.visible = true;
+                sfx.carDoor();
+                showToast(`Keluar dari ${v.name}`);
+                return;
+            }
+
+            // Find closest vehicle within 5.5m
+            let best = null;
+            let bestDist = 5.5;
+            vehicles.forEach(v => {
+                const d = Math.hypot(v.x - state.x, v.z - state.z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = v;
+                }
+            });
+
+            if (best) {
+                state.inVehicle = best;
+                playerRig.root.visible = false;
+                sfx.carDoor();
+                showToast(`Mengendarai ${best.name} (R2/W: Gas, L2/S: Rem, △/E: Keluar)`);
+                if (best.isPolice) {
+                    addWanted(2);
+                    showToast('🚨 Anda membajak mobil polisi LSPD! (+2 Bintang)');
+                }
+            } else {
+                showToast('Dekati mobil di jalan raya lalu tekan △ / [E]');
+            }
+        }
+
+        function fireWeapon() {
+            sfx.ensureContext();
+            if (state.fireCooldown > 0) return;
+            const w = WEAPONS[state.weaponIdx];
+            state.fireCooldown = w.cooldown;
+
+            if (state.inVehicle) {
+                sfx.horn();
+                return;
+            }
+
+            sfx.gunshot(state.weaponIdx);
+
+            // Alert nearby civilians (scared mood) & trigger wanted if shooting firearm
+            if (state.weaponIdx > 0) {
+                addWanted(1);
+            }
+
+            const forwardX = Math.sin(state.yaw);
+            const forwardZ = Math.cos(state.yaw);
+
+            npcs.forEach(npc => {
+                if (!npc.alive) return;
+                const dx = npc.x - state.x;
+                const dz = npc.z - state.z;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist < 28 && npc.role === 'civilian' && state.weaponIdx > 0) {
+                    npc.mood = 'scared';
+                    npc.convPartnerId = -1;
+                    npc.speechText = NPC_DIALOGUES.scared[npc.id % NPC_DIALOGUES.scared.length];
+                    npc.speechTimer = 3.0;
+                }
+
+                // Check hit cone
+                if (dist < w.range && dist > 0.3) {
+                    const dot = (dx / dist) * forwardX + (dz / dist) * forwardZ;
+                    if (dot > 0.86) {
+                        npc.hp -= w.damage;
+                        npc.mood = npc.role === 'police' ? 'angry' : 'scared';
+                        if (npc.hp <= 0) {
+                            npc.alive = false;
+                            npc.respawnTimer = 15;
+                            npc.rig.root.visible = false;
+                            npc.labelEl.style.display = 'none';
+                            state.cash += 150;
+                            document.getElementById('hud-cash').textContent = `$${state.cash.toLocaleString()}`;
+                            addWanted(npc.role === 'police' ? 2 : 1);
+                        }
+                    }
+                }
+            });
+        }
+
+        // Populate Radio Wheel Modal
+        const radioGrid = document.getElementById('radio-stations-grid');
+        function renderRadioStations() {
+            radioGrid.innerHTML = '';
+            RADIO_STATIONS.forEach((st, idx) => {
+                const active = idx === state.radioIdx;
+                const btn = document.createElement('button');
+                btn.className = `text-left p-2.5 rounded-2xl border transition flex items-center justify-between ${
+                    active
+                        ? 'bg-sky-600/35 border-sky-400 text-white shadow'
+                        : 'bg-slate-800/65 border-white/10 text-slate-200 hover:bg-slate-800'
+                }`;
+                btn.innerHTML = `
+                    <div class="truncate pr-2">
+                        <div class="text-xs font-extrabold truncate">${idx + 1}. ${st.name}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${st.genre} • ${st.id}</div>
+                    </div>
+                    <span class="text-xs font-bold ${active ? 'text-sky-300' : 'text-slate-500'}">${active ? '● ON' : 'PILIH'}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    sfx.ensureContext();
+                    state.radioIdx = idx;
+                    document.getElementById('hud-radio-name').textContent = st.name;
+                    document.getElementById('radio-now-playing').textContent = `Sedang Memutar: ${st.name} (${st.id})`;
+                    renderRadioStations();
+                    showToast(`📻 Radio: ${st.name}`);
+                });
+                radioGrid.appendChild(btn);
+            });
+        }
+        renderRadioStations();
+
+        // Populate Teleport Map Modal
+        const teleportGrid = document.getElementById('teleport-grid');
+        LANDMARKS.forEach(lm => {
+            const btn = document.createElement('button');
+            btn.className = 'text-left p-3 rounded-2xl bg-slate-800/75 border border-white/10 hover:border-sky-400 transition flex items-center justify-between';
+            btn.innerHTML = `
+                <div>
+                    <div class="text-xs font-extrabold text-white">${lm.name}</div>
+                    <div class="text-[10px] text-slate-400">Koordinat: X:${lm.x}, Z:${lm.z}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-[11px] font-bold">Menuju ➔</span>
+            `;
+            btn.addEventListener('click', () => {
+                if (state.inVehicle) {
+                    state.inVehicle.x = lm.x;
+                    state.inVehicle.z = lm.z;
+                    state.inVehicle.speed = 0;
+                }
+                state.x = lm.x;
+                state.z = lm.z;
+                document.getElementById('map-modal').classList.add('hidden');
+                showToast(`📍 Tiba di ${lm.name}`);
+            });
+            teleportGrid.appendChild(btn);
+        });
+
+        // ==========================================
+        // 9. TOUCH JOYSTICKS & BUTTON BINDINGS
+        // ==========================================
+        function setupAnalogStick(zoneId, knobId, targetObj) {
+            const zone = document.getElementById(zoneId);
+            const knob = document.getElementById(knobId);
+            let activeTouchId = null;
+            let isMouseDown = false;
+
+            function updateFromClient(clientX, clientY) {
+                const rect = zone.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = rect.width * 0.38;
+
+                let dx = clientX - cx;
+                let dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+
+                knob.style.transform = `translate(${dx}px, ${dy}px)`;
+                const normX = dx / maxR;
+                const normY = dy / maxR;
+                targetObj.x = Math.abs(normX) < 0.12 ? 0 : normX;
+                targetObj.y = Math.abs(normY) < 0.12 ? 0 : normY;
+            }
+
+            function resetStick() {
+                activeTouchId = null;
+                isMouseDown = false;
+                knob.style.transform = 'translate(0px, 0px)';
+                targetObj.x = 0;
+                targetObj.y = 0;
+            }
+
+            zone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                sfx.ensureContext();
+                if (activeTouchId === null && e.changedTouches.length > 0) {
+                    const t = e.changedTouches[0];
+                    activeTouchId = t.identifier;
+                    updateFromClient(t.clientX, t.clientY);
+                }
+            }, { passive: false });
+
+            zone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (t.identifier === activeTouchId) {
+                        updateFromClient(t.clientX, t.clientY);
+                    }
+                }
+            }, { passive: false });
+
+            zone.addEventListener('touchend', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === activeTouchId) resetStick();
+                }
+            });
+            zone.addEventListener('touchcancel', resetStick);
+
+            zone.addEventListener('mousedown', (e) => {
+                sfx.ensureContext();
+                isMouseDown = true;
+                updateFromClient(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (isMouseDown) updateFromClient(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', () => {
+                if (isMouseDown) resetStick();
+            });
+        }
+
+        setupAnalogStick('left-stick-zone', 'left-stick-knob', input.leftStick);
+        setupAnalogStick('right-stick-zone', 'right-stick-knob', input.rightStick);
+
+        // Holdable Button Helper
+        function bindHoldButton(id, onDown, onUp) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const start = (e) => {
+                e.preventDefault();
+                sfx.ensureContext();
+                el.classList.add('active');
+                if (onDown) onDown();
+            };
+            const end = (e) => {
+                if (e) e.preventDefault();
+                el.classList.remove('active');
+                if (onUp) onUp();
+            };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end);
+            el.addEventListener('touchcancel', end);
+            el.addEventListener('mousedown', start);
+            el.addEventListener('mouseup', end);
+            el.addEventListener('mouseleave', end);
+        }
+
+        // Console Buttons & Dedicated Touch Buttons
+        bindHoldButton('btn-sprint', () => { input.sprintHeld = true; }, () => { input.sprintHeld = false; });
+        bindHoldButton('btn-cross', () => { input.sprintHeld = true; }, () => { input.sprintHeld = false; });
+        bindHoldButton('btn-r2', () => {
+            if (state.inVehicle) input.sprintHeld = true;
+            else fireWeapon();
+        }, () => { input.sprintHeld = false; });
+        bindHoldButton('btn-l2', () => { input.brakeHeld = true; }, () => { input.brakeHeld = false; });
+        bindHoldButton('btn-r1', () => { input.brakeHeld = true; }, () => { input.brakeHeld = false; });
+
+        document.getElementById('btn-switch-weapon').addEventListener('click', switchWeapon);
+        document.getElementById('btn-triangle').addEventListener('click', toggleEnterExitVehicle);
+        document.getElementById('btn-circle').addEventListener('click', fireWeapon);
+        document.getElementById('btn-square').addEventListener('click', () => {
+            if (!state.inVehicle && state.onGround) {
+                state.vy = 6.8;
+                state.onGround = false;
+            } else {
+                input.brakeHeld = true;
+                setTimeout(() => { input.brakeHeld = false; }, 220);
+            }
+        });
+        document.getElementById('btn-l1').addEventListener('click', () => sfx.horn());
+        document.getElementById('btn-greet').addEventListener('click', greetNearbyNPCs);
+
+        // D-Pad Controls
+        document.getElementById('dpad-left').addEventListener('click', () => {
+            state.radioIdx = (state.radioIdx + 1) % RADIO_STATIONS.length;
+            const st = RADIO_STATIONS[state.radioIdx];
+            document.getElementById('hud-radio-name').textContent = st.name;
+            showToast(`📻 Radio: ${st.name}`);
+        });
+        document.getElementById('dpad-right').addEventListener('click', greetNearbyNPCs);
+        document.getElementById('dpad-up').addEventListener('click', () => {
+            state.camDist = state.camDist > 4.5 ? 3.2 : 6.4;
+        });
+        document.getElementById('dpad-down').addEventListener('click', switchWeapon);
+
+        // Modals & Top Bar
+        document.getElementById('btn-radio').addEventListener('click', () => {
+            sfx.ensureContext();
+            document.getElementById('radio-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-radio').addEventListener('click', () => {
+            document.getElementById('radio-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-radio-mute').addEventListener('click', (e) => {
+            state.radioMuted = !state.radioMuted;
+            e.target.textContent = state.radioMuted ? '🔇 Suara: OFF' : '🔊 Suara: ON';
+        });
+        document.getElementById('self-radio-input').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+                sfx.selfAudioEl.src = URL.createObjectURL(file);
+                sfx.hasCustomFile = true;
+                state.radioIdx = RADIO_STATIONS.length - 1;
+                document.getElementById('hud-radio-name').textContent = 'Self Radio';
+                document.getElementById('self-radio-status').textContent = `Memutar: ${file.name}`;
+                renderRadioStations();
+                showToast(`🎵 Self Radio: ${file.name}`);
+            }
+        });
+
+        document.getElementById('btn-map').addEventListener('click', () => {
+            document.getElementById('map-modal').classList.remove('hidden');
+        });
+        document.getElementById('minimap-box').addEventListener('click', () => {
+            document.getElementById('map-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-map').addEventListener('click', () => {
+            document.getElementById('map-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-time').addEventListener('click', () => {
+            state.timeOfDay = (state.timeOfDay + 4) % 24;
+            showToast(`Waktu dipercepat ke ${String(Math.floor(state.timeOfDay)).padStart(2, '0')}:00`);
+        });
+
+        // Keyboard Support (WASD + Arrows + Hotkeys)
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            input.keys[k] = true;
+            if (k === 'e') toggleEnterExitVehicle();
+            if (k === 'f') fireWeapon();
+            if (k === 'q') switchWeapon();
+            if (k === 'v') greetNearbyNPCs();
+            if (k === 'h') sfx.horn();
+            if (k === 'r') document.getElementById('radio-modal').classList.toggle('hidden');
+            if (k === 'm') document.getElementById('map-modal').classList.toggle('hidden');
+            if (k === ' ' && !state.inVehicle && state.onGround) {
+                state.vy = 6.8;
+                state.onGround = false;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            input.keys[e.key.toLowerCase()] = false;
+        });
+
+        // ==========================================
+        // 10. COLLISION & SIMULATION LOOP
+        // ==========================================
+        function collidesWithBuilding(nx, nz, radius = 0.65) {
+            for (let i = 0; i < buildings.length; i++) {
+                const b = buildings[i];
+                if (nx + radius > b.minX && nx - radius < b.maxX &&
+                    nz + radius > b.minZ && nz - radius < b.maxZ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateSimulation(dt) {
+            if (state.fireCooldown > 0) state.fireCooldown -= dt;
+
+            // Day / Night Cycle
+            state.timeOfDay = (state.timeOfDay + dt * 0.08) % 24;
+            const hour = Math.floor(state.timeOfDay);
+            const min = Math.floor((state.timeOfDay - hour) * 60);
+            document.getElementById('hud-clock').textContent = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+            const isNight = hour < 6 || hour >= 19;
+            document.getElementById('hud-time-icon').textContent = isNight ? '🌙' : '☀️';
+            scene.background.setHex(isNight ? 0x090d16 : 0x7dd3fc);
+            scene.fog.color.setHex(isNight ? 0x090d16 : 0x93c5fd);
+            sunLight.intensity = isNight ? 0.25 : 1.25;
+            hemiLight.intensity = isNight ? 0.35 : 0.85;
+
+            // Wanted Level Decay
+            if (state.wanted > 0) {
+                state.wantedDecayTimer -= dt;
+                if (state.wantedDecayTimer <= 0) {
+                    state.wanted = Math.max(0, state.wanted - 1);
+                    state.wantedDecayTimer = 14;
+                    updateWantedHUD();
+                }
+            }
+
+            // Camera Orbit from Right Analog Stick or Q/E Arrows
+            const camTurnX = input.rightStick.x + (input.keys['arrowright'] ? 0.8 : 0) - (input.keys['arrowleft'] ? 0.8 : 0);
+            const camTurnY = input.rightStick.y + (input.keys['arrowdown'] ? 0.6 : 0) - (input.keys['arrowup'] ? 0.6 : 0);
+            state.camYaw -= camTurnX * 2.3 * dt;
+            state.camPitch = Math.max(0.08, Math.min(0.85, state.camPitch + camTurnY * 1.5 * dt));
+
+            // Gather Move Vector from Left Stick + WASD
+            let moveX = input.leftStick.x + (input.keys['d'] ? 1 : 0) - (input.keys['a'] ? 1 : 0);
+            let moveY = input.leftStick.y + (input.keys['s'] ? 1 : 0) - (input.keys['w'] ? 1 : 0);
+            const mag = Math.hypot(moveX, moveY);
+            if (mag > 1) {
+                moveX /= mag;
+                moveY /= mag;
+            }
+
+            const sprinting = input.sprintHeld || input.keys['shift'];
+
+            if (state.inVehicle) {
+                // DRIVING PHYSICS
+                const v = state.inVehicle;
+                const throttle = (sprinting ? 1 : 0) + (-moveY);
+                const brake = (input.brakeHeld ? 1 : 0);
+                const steer = -moveX;
+
+                const accel = throttle > 0 ? 28 : (throttle < 0 ? -18 : 0);
+                v.speed += accel * dt;
+                if (brake > 0) v.speed *= Math.pow(0.08, dt);
+                v.speed *= Math.pow(0.45, dt);
+                v.speed = Math.max(-14, Math.min(34, v.speed));
+
+                if (Math.abs(v.speed) > 0.3) {
+                    v.yaw += steer * 2.1 * dt * Math.sign(v.speed);
+                }
+
+                const nx = v.x + Math.sin(v.yaw) * v.speed * dt;
+                const nz = v.z + Math.cos(v.yaw) * v.speed * dt;
+                if (!collidesWithBuilding(nx, nz, 1.8)) {
+                    v.x = nx;
+                    v.z = nz;
+                } else {
+                    v.speed *= -0.35;
+                }
+
+                v.mesh.position.set(v.x, 0, v.z);
+                v.mesh.rotation.y = v.yaw;
+                state.x = v.x;
+                state.z = v.z;
+                state.yaw = v.yaw;
+                state.camYaw = v.yaw + Math.PI;
+            } else {
+                // ON-FOOT PROTAGONIST MOVEMENT
+                const speed = sprinting ? 10.5 : 5.2;
+                const camForwardX = -Math.sin(state.camYaw);
+                const camForwardZ = -Math.cos(state.camYaw);
+                const camRightX = Math.cos(state.camYaw);
+                const camRightZ = -Math.sin(state.camYaw);
+
+                const worldMoveX = camForwardX * (-moveY) + camRightX * moveX;
+                const worldMoveZ = camForwardZ * (-moveY) + camRightZ * moveX;
+                const moveLen = Math.hypot(worldMoveX, worldMoveZ);
+
+                if (moveLen > 0.05) {
+                    const nx = state.x + (worldMoveX / moveLen) * speed * moveLen * dt;
+                    const nz = state.z + (worldMoveZ / moveLen) * speed * moveLen * dt;
+                    if (!collidesWithBuilding(nx, state.z, 0.55)) state.x = nx;
+                    if (!collidesWithBuilding(state.x, nz, 0.55)) state.z = nz;
+
+                    const targetYaw = Math.atan2(worldMoveX, worldMoveZ);
+                    state.yaw = targetYaw;
+                    state.walkCycle += dt * (sprinting ? 14 : 9);
+                } else {
+                    state.walkCycle = 0;
+                }
+
+                // Gravity & Jump
+                state.vy -= 18 * dt;
+                state.y += state.vy * dt;
+                if (state.y <= 0) {
+                    state.y = 0;
+                    state.vy = 0;
+                    state.onGround = true;
+                }
+
+                playerRig.root.position.set(state.x, state.y, state.z);
+                playerRig.root.rotation.y = state.yaw;
+
+                // Limb Animation
+                const swing = Math.sin(state.walkCycle) * (sprinting ? 0.75 : 0.45);
+                playerRig.leftLeg.rotation.x = swing;
+                playerRig.rightLeg.rotation.x = -swing;
+                playerRig.leftArm.rotation.x = -swing * 0.8;
+                playerRig.rightArm.rotation.x = state.fireCooldown > 0 ? -1.45 : swing * 0.8;
+            }
+
+            // Update Traffic & Police Pursuit Vehicles
+            vehicles.forEach(v => {
+                if (v === state.inVehicle) return;
+
+                if (v.isPolice && state.wanted > 0) {
+                    // Active LSPD Pursuit toward Player
+                    const dx = state.x - v.x;
+                    const dz = state.z - v.z;
+                    const dist = Math.hypot(dx, dz);
+                    const targetAngle = Math.atan2(dx, dz);
+                    v.yaw = targetAngle;
+                    const chaseSpeed = dist > 9 ? (14 + state.wanted * 2.2) : 0;
+                    const nx = v.x + Math.sin(v.yaw) * chaseSpeed * dt;
+                    const nz = v.z + Math.cos(v.yaw) * chaseSpeed * dt;
+                    if (!collidesWithBuilding(nx, nz, 1.7)) {
+                        v.x = nx;
+                        v.z = nz;
+                    }
+                    // Flash Police Red/Blue Lights
+                    const flash = Math.floor(performance.now() / 160) % 2 === 0;
+                    if (v.lightRed) v.lightRed.visible = flash;
+                    if (v.lightBlue) v.lightBlue.visible = !flash;
+                } else {
+                    // Civilian Autonomous Traffic Cruising
+                    if (v.lightRed) v.lightRed.visible = false;
+                    if (v.lightBlue) v.lightBlue.visible = false;
+
+                    const cruiseSpeed = 9.5;
+                    const nx = v.x + Math.sin(v.yaw) * cruiseSpeed * dt;
+                    const nz = v.z + Math.cos(v.yaw) * cruiseSpeed * dt;
+                    if (!collidesWithBuilding(nx, nz, 1.8) && Math.abs(nx) < 280 && Math.abs(nz) < 280) {
+                        v.x = nx;
+                        v.z = nz;
+                    } else {
+                        v.yaw += Math.PI / 2;
+                    }
+                }
+
+                v.mesh.position.set(v.x, 0, v.z);
+                v.mesh.rotation.y = v.yaw;
+            });
+
+            // Update NPCs: 2-Way Connected Indonesian Conversations, Emotions & AI
+            for (let i = 0; i < npcs.length; i++) {
+                const c = npcs[i];
+                if (!c.alive) {
+                    c.respawnTimer -= dt;
+                    if (c.respawnTimer <= 0) {
+                        c.alive = true;
+                        c.hp = 100;
+                        c.mood = 'calm';
+                        c.rig.root.visible = true;
+                    }
+                    continue;
+                }
+
+                const distToPlayer = Math.hypot(c.x - state.x, c.z - state.z);
+                if (c.convCooldown > 0) c.convCooldown -= dt;
+
+                // Police NPC Behavior during Wanted Level
+                if (c.role === 'police' && state.wanted > 0 && distToPlayer < 45) {
+                    c.mood = 'angry';
+                    c.yaw = Math.atan2(state.x - c.x, state.z - c.z);
+                    if (distToPlayer > 7) {
+                        const nx = c.x + Math.sin(c.yaw) * 4.8 * dt;
+                        const nz = c.z + Math.cos(c.yaw) * 4.8 * dt;
+                        if (!collidesWithBuilding(nx, nz, 0.5)) {
+                            c.x = nx;
+                            c.z = nz;
+                        }
+                    }
+                    c.walkPhase += dt * 10;
+                    if (c.speechTimer <= 0 && Math.random() < 0.01) {
+                        c.speechText = NPC_DIALOGUES.police[c.id % NPC_DIALOGUES.police.length];
+                        c.speechTimer = 2.8;
+                        sfx.npcVoice(c, distToPlayer, c.speechText);
+                    }
+                } else if (c.role === 'civilian' && state.wanted === 0 && c.mood !== 'scared' && c.mood !== 'angry') {
+                    // Connected 2-Way Turn-Taking Conversation Logic
+                    if (c.convPartnerId !== -1) {
+                        const partner = npcs[c.convPartnerId];
+                        const distPartner = partner && partner.alive ? Math.hypot(partner.x - c.x, partner.z - c.z) : 999;
+                        const thread = NPC_CONVERSATION_THREADS[c.convThreadIdx];
+
+                        if (!partner || !partner.alive || distPartner > 8.5 || partner.mood === 'scared' || partner.mood === 'angry' || !thread || c.convStep >= thread.length) {
+                            c.convPartnerId = -1;
+                            c.convCooldown = 12 + Math.random() * 8;
+                            if (partner && partner.convPartnerId === c.id) {
+                                partner.convPartnerId = -1;
+                                partner.convCooldown = 12 + Math.random() * 8;
+                            }
+                        } else {
+                            // Face each other while talking
+                            c.yaw = Math.atan2(partner.x - c.x, partner.z - c.z);
+                            c.walkPhase = 0;
+
+                            if (c.id < partner.id) {
+                                c.convTurnTimer -= dt;
+                                if (c.convTurnTimer <= 0) {
+                                    const line = thread[c.convStep];
+                                    const speaker = (c.convStep % 2 === 0) ? c : partner;
+                                    const listener = (c.convStep % 2 === 0) ? partner : c;
+
+                                    speaker.speechText = line;
+                                    speaker.speechTimer = 2.9;
+                                    listener.speechText = '';
+                                    listener.speechTimer = 0;
+
+                                    const sDist = Math.hypot(speaker.x - state.x, speaker.z - state.z);
+                                    if (sDist < 26) {
+                                        sfx.npcVoice(speaker, sDist, line);
+                                    }
+
+                                    c.convStep += 1;
+                                    partner.convStep = c.convStep;
+                                    c.convTurnTimer = 3.0;
+                                }
+                            }
+                        }
+                    } else {
+                        // Look for another nearby civilian NPC to start a connected dialogue
+                        if (c.convCooldown <= 0 && distToPlayer < 35) {
+                            for (let j = i + 1; j < npcs.length; j++) {
+                                const other = npcs[j];
+                                if (other.alive && other.role === 'civilian' &&
+                                    other.convPartnerId === -1 && other.convCooldown <= 0 &&
+                                    other.mood !== 'scared' && other.mood !== 'angry') {
+                                    const dBetween = Math.hypot(other.x - c.x, other.z - c.z);
+                                    if (dBetween > 1.2 && dBetween < 6.5) {
+                                        const threadIdx = (activeConversationId++) % NPC_CONVERSATION_THREADS.length;
+                                        c.convPartnerId = other.id;
+                                        other.convPartnerId = c.id;
+                                        c.convThreadIdx = threadIdx;
+                                        other.convThreadIdx = threadIdx;
+                                        c.convStep = 0;
+                                        other.convStep = 0;
+                                        c.convTurnTimer = 0.15;
+                                        other.convTurnTimer = 0.15;
+                                        c.mood = 'happy';
+                                        other.mood = 'happy';
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Normal Sidewalk Stroll
+                        const walkSpeed = c.mood === 'sad' ? 1.1 : 1.85;
+                        const nx = c.x + Math.sin(c.yaw) * walkSpeed * dt;
+                        const nz = c.z + Math.cos(c.yaw) * walkSpeed * dt;
+                        if (!collidesWithBuilding(nx, nz, 0.55) && Math.abs(nx) < 260 && Math.abs(nz) < 260) {
+                            c.x = nx;
+                            c.z = nz;
+                        } else {
+                            c.yaw += Math.PI * 0.65;
+                        }
+                        c.walkPhase += dt * 5.5;
+                    }
+                } else {
+                    // Scared / Angry Fleeing or Confrontation
+                    const fleeAngle = Math.atan2(c.x - state.x, c.z - state.z);
+                    c.yaw = fleeAngle;
+                    const fleeSpeed = c.mood === 'scared' ? 4.4 : 2.2;
+                    const nx = c.x + Math.sin(c.yaw) * fleeSpeed * dt;
+                    const nz = c.z + Math.cos(c.yaw) * fleeSpeed * dt;
+                    if (!collidesWithBuilding(nx, nz, 0.55)) {
+                        c.x = nx;
+                        c.z = nz;
+                    }
+                    c.walkPhase += dt * 11;
+                }
+
+                // Update NPC 3D Rig & Limb Animation
+                c.rig.root.position.set(c.x, 0.28, c.z);
+                c.rig.root.rotation.y = c.yaw;
+                const npcSwing = Math.sin(c.walkPhase) * 0.42;
+                c.rig.leftLeg.rotation.x = npcSwing;
+                c.rig.rightLeg.rotation.x = -npcSwing;
+                c.rig.leftArm.rotation.x = c.mood === 'scared' ? -2.4 : -npcSwing * 0.7;
+                c.rig.rightArm.rotation.x = c.mood === 'scared' ? -2.4 : npcSwing * 0.7;
+
+                // Update Speech Bubble & Emotion Tag Projection
+                if (c.speechTimer > 0) c.speechTimer -= dt;
+                if (distToPlayer < 24) {
+                    const headPos = new THREE.Vector3(c.x, 2.45, c.z);
+                    headPos.project(camera);
+                    if (headPos.z < 1) {
+                        const sx = (headPos.x * 0.5 + 0.5) * window.innerWidth;
+                        const sy = (-headPos.y * 0.5 + 0.5) * window.innerHeight;
+                        const meta = MOOD_META[c.mood] || MOOD_META.calm;
+                        c.labelEl.style.display = 'block';
+                        c.labelEl.style.left = `${sx}px`;
+                        c.labelEl.style.top = `${sy}px`;
+                        c.labelEl.style.borderColor = meta.color;
+                        if (c.speechTimer > 0 && c.speechText) {
+                            c.labelEl.textContent = `${meta.emoji} ${c.speechText}`;
+                        } else {
+                            c.labelEl.textContent = `${meta.emoji} ${meta.label}`;
+                        }
+                    } else {
+                        c.labelEl.style.display = 'none';
+                    }
+                } else {
+                    c.labelEl.style.display = 'none';
+                }
+            }
+
+            // Update Smooth 3rd-Person Camera
+            const targetCamX = state.x + Math.sin(state.camYaw) * state.camDist * Math.cos(state.camPitch);
+            const targetCamY = state.y + 1.85 + Math.sin(state.camPitch) * state.camDist;
+            const targetCamZ = state.z + Math.cos(state.camYaw) * state.camDist * Math.cos(state.camPitch);
+
+            camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), Math.min(1, dt * 12));
+            camera.lookAt(state.x, state.y + 1.45, state.z);
+
+            // Update District Name
+            const districtEl = document.getElementById('hud-district');
+            if (state.x < -190) districtEl.textContent = 'VESPUCCI BEACH';
+            else if (state.z < -140) districtEl.textContent = 'VINEWOOD HILLS';
+            else if (state.z > 220) districtEl.textContent = 'LSIA / SOUTH LS';
+            else districtEl.textContent = 'DOWNTOWN LS';
+
+            sfx.update(dt);
+        }
+
+        // ==========================================
+        // 11. MINIMAP RADAR RENDERER
+        // ==========================================
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const mCtx = minimapCanvas.getContext('2d');
+
+        function renderMinimap() {
+            const w = minimapCanvas.width;
+            const h = minimapCanvas.height;
+            mCtx.fillStyle = '#0f172a';
+            mCtx.fillRect(0, 0, w, h);
+
+            const scale = 0.28;
+            mCtx.save();
+            mCtx.translate(w / 2, h / 2);
+
+            // Draw Roads relative to player
+            mCtx.strokeStyle = '#475569';
+            mCtx.lineWidth = 4;
+            ROAD_COORDS.forEach(rc => {
+                const rx = (rc - state.x) * scale;
+                const rz = (rc - state.z) * scale;
+                mCtx.beginPath();
+                mCtx.moveTo(rx, -120);
+                mCtx.lineTo(rx, 120);
+                mCtx.stroke();
+
+                mCtx.beginPath();
+                mCtx.moveTo(-120, rz);
+                mCtx.lineTo(120, rz);
+                mCtx.stroke();
+            });
+
+            // Draw Vehicles (Police blink red/blue, Civilians white)
+            vehicles.forEach(v => {
+                const vx = (v.x - state.x) * scale;
+                const vz = (v.z - state.z) * scale;
+                if (Math.abs(vx) < w / 2 && Math.abs(vz) < h / 2) {
+                    mCtx.fillStyle = v.isPolice
+                        ? (Math.floor(performance.now() / 200) % 2 === 0 ? '#ef4444' : '#3b82f6')
+                        : '#e2e8f0';
+                    mCtx.fillRect(vx - 2, vz - 2, 4, 4);
+                }
+            });
+
+            // Draw Player Arrow
+            mCtx.fillStyle = '#38bdf8';
+            mCtx.beginPath();
+            mCtx.arc(0, 0, 4, 0, Math.PI * 2);
+            mCtx.fill();
+
+            mCtx.restore();
+        }
+
+        // ==========================================
+        // 12. MAIN ANIMATION LOOP & WINDOW RESIZE
+        // ==========================================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        let lastTime = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            updateSimulation(dt);
+            renderMinimap();
+            renderer.render(scene, camera);
+        }
+
+        showToast('Selamat datang di Los Santos! Gunakan analog kiri & △ untuk naik mobil');
+        requestAnimationFrame(animate);
+    });
+    </script>
+</body>
+</html>
